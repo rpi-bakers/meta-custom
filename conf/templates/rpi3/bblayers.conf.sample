@@ -42,6 +42,9 @@ BBLAYERS += " \
 BBLAYERS += " \
   ##OEROOT##/../meta-mono \
 "
+BBMASK += " \
+  ##OEROOT##/../meta-custom/recipes-browser/chromium/chromium-x11_138.0.7204.157.bbappend \
+"
 
 # u-boot
 BBLAYERS += " \
@@ -56,4 +59,9 @@ BBLAYERS += " \
 # java
 BBLAYERS += " \
   ##OEROOT##/../meta-openjdk-temurin \
+"
+
+# Hailo AI can not use on rpi3
+BBMASK += " \
+  ##OEROOT##/../meta-custom/recipes-multimedia/hailo-post-processes/hailo-post-processes_5.3.0.bbappend \
 "
