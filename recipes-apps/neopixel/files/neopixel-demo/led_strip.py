@@ -81,7 +81,7 @@ class LedStrip:
         self.start_position = start_position
         self.last_step_count = 0
         self.spi = board.SPI()
-        self.parameter_ranges = PARAMS_RANGE
+        self.parameter_ranges = PARAMS_RANGE.copy()
         self.pixels = self.init_neopixel_spi()
         self.pattern_freq = pattern_freq
         self.pattern = led_pattern_gradation.generate(led_on_num, pattern_freq)
@@ -155,6 +155,10 @@ class LedStrip:
         if direction not in (-1, 1):
             raise ValueError("direction must be either -1 or 1")
         self.direction = direction
+
+    def reverse_direction(self) -> None:
+        """Reverse the direction of LED movement."""
+        self.set_direction(-self.direction)
 
     def on_time_interval(self, elapsed_time) -> None:
         """

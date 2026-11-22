@@ -64,7 +64,7 @@ DEFAULT_SETTINGS = {
     "PATTERN": "gradation",
 }
 
-PATTERN_OPTIONS = {
+PATTERN_OPTIONS = (
     "gradation",
     "rainbow",
     "random",
@@ -73,7 +73,7 @@ PATTERN_OPTIONS = {
     "halloween_vampire_night",
     "halloween_ghostly_moon",
     "halloween_black_cat",
-}
+)
 
 
 def _validate_settings(settings):

@@ -67,5 +67,7 @@ class TimeKeeper:
         # Skip notify if previous interrupt is processing.
         if not self.is_notify_processing:
             self.is_notify_processing = True
-            self.on_time_interval(self.elapsed_time)
-            self.is_notify_processing = False
+            try:
+                self.on_time_interval(self.elapsed_time)
+            finally:
+                self.is_notify_processing = False

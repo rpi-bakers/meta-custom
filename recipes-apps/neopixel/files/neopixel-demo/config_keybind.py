@@ -34,18 +34,28 @@ class ConfigKeyBind:
             "halloween_ghostly_moon": (hlw_generator, Hw.GHOSTLY_MOON),
             "halloween_black_cat": (hlw_generator, Hw.BLACK_CAT),
         }
+        self._mode_patterns = {
+            "gradation": ("gradation",),
+            "rainbow": ("rainbow",),
+            "random": ("random",),
+            "halloween": (
+                "halloween_jack_o_lantern",
+                "halloween_witch_portion",
+                "halloween_vampire_night",
+                "halloween_ghostly_moon",
+                "halloween_black_cat",
+            ),
+        }
+        self._modes = tuple(self._mode_patterns)
         self.pattern = "gradation"
+        self.mode = "gradation"
         self._select_pattern(pattern)
         self.functions: dict[str, Callable[[], None]] = {
             "q": lambda: self._quit_apps(),
-            "1": lambda: self._select_pattern("gradation"),
-            "2": lambda: self._select_pattern("rainbow"),
-            "3": lambda: self._select_pattern("random"),
-            "4": lambda: self._select_pattern("halloween_jack_o_lantern"),
-            "5": lambda: self._select_pattern("halloween_witch_portion"),
-            "6": lambda: self._select_pattern("halloween_vampire_night"),
-            "7": lambda: self._select_pattern("halloween_ghostly_moon"),
-            "8": lambda: self._select_pattern("halloween_black_cat"),
+            "1": lambda: self.cycle_mode(1),
+            "2": lambda: self.cycle_mode(-1),
+            "3": lambda: self.cycle_pattern(1),
+            "4": lambda: self.cycle_pattern(-1),
             "w": lambda: led.inc_led_on_num(1),
             "s": lambda: led.inc_led_on_num(-1),
             "e": lambda: led.change_parameter("max_brightness", 1),
@@ -66,6 +76,7 @@ class ConfigKeyBind:
             ";": lambda: led.inc_freq_count(-1),
             "[": lambda: led.inc_led_count(1),
             "]": lambda: led.inc_led_count(-1),
+            "x": lambda: led.reverse_direction(),
         }
 
     ###############################################################################################
@@ -75,6 +86,26 @@ class ConfigKeyBind:
         generator, pattern_type = self._patterns[pattern]
         self._led.set_pattern(generator, pattern_type)
         self.pattern = pattern
+        self.mode = next(
+            mode
+            for mode, patterns in self._mode_patterns.items()
+            if pattern in patterns
+        )
+
+    def cycle_pattern(self, direction):
+        patterns = self._mode_patterns[self.mode]
+        if len(patterns) < 2:
+            return
+
+        index = patterns.index(self.pattern)
+        next_index = (index + direction) % len(patterns)
+        self._select_pattern(patterns[next_index])
+
+    def cycle_mode(self, direction):
+        index = self._modes.index(self.mode)
+        next_index = (index + direction) % len(self._modes)
+        next_mode = self._modes[next_index]
+        self._select_pattern(self._mode_patterns[next_mode][0])
 
     @staticmethod
     def _quit_apps():

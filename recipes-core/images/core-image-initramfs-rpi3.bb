@@ -6,7 +6,11 @@ PACKAGE_INSTALL = " \
     ${INITRAMFS_SCRIPTS} \
     busybox \
     base-files \
+    bash \
     neopixel-demo \
+    i2c-tools \
+    sl \
+    test-unit8encoder \
 "
 
 INITRAMFS_IMAGE = ""
