@@ -73,6 +73,11 @@ PATTERN_OPTIONS = (
     "halloween_vampire_night",
     "halloween_ghostly_moon",
     "halloween_black_cat",
+    "christmas_classic",
+    "christmas_candy_cane",
+    "christmas_golden_night",
+    "christmas_winter_frost",
+    "christmas_holly_berry",
 )
 
 

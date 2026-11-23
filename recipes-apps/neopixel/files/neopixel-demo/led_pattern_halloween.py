@@ -53,7 +53,8 @@ PALETTES = {
 def generate(
         led_on_num,
         pattern_freq,
-        pattern_type=PatternType.JACK_O_LANTERN
+        pattern_type=PatternType.JACK_O_LANTERN,
+        gradient=True,
 ) -> list[tuple[int, int, int]] | None:
     """
     Generate a linear RGB gradient through multiple colors and repeat it.
@@ -62,66 +63,14 @@ def generate(
         led_on_num (int): Number of LEDs in the returned pattern.
         pattern_freq (int): Number of gradient repetitions across the LEDs.
         pattern_type (PatternType): LED pattern type.
+        gradient (bool): Whether to interpolate between the palette colors.
 
     Returns:
         A list of RGB tuples interpolated between color stops.
     """
-    color_stops = PALETTES[pattern_type]
-    LedPattern.validate_led_count(led_on_num)
-
-    if not color_stops:
-        raise ValueError("color_stops must contain at least one color")
-
-    for index, color in enumerate(color_stops):
-        LedPattern.validate_color(color, f"color_stops[{index}]")
-
-    if led_on_num == 0:
-        return None
-
-    if not isinstance(pattern_freq, int) or isinstance(pattern_freq, bool) or pattern_freq <= 0:
-        raise ValueError("pattern_freq must be a positive integer")
-
-    if led_on_num == 1:
-        return [color_stops[0]]
-
-    if len(color_stops) == 1:
-        return [tuple(color_stops[0])] * led_on_num
-
-    # Number of LEDs in one gradient pattern.
-    pattern_num = (led_on_num + pattern_freq - 1) // pattern_freq
-
-    # ------------------------------------------------------------
-    # Generate one gradient pattern.
-    # ------------------------------------------------------------
-
-    random_pattern = []
-
-    for index in range(pattern_num):
-        if pattern_num == 1:
-            position = 0
-        else:
-            position = index * (len(color_stops) - 1) / (pattern_num - 1)
-
-        # Find the adjacent color stops.
-        segment = min(int(position), len(color_stops) - 2)
-        ratio = position - segment
-
-        start_color = color_stops[segment]
-        end_color = color_stops[segment + 1]
-
-        # Interpolate RGB values.
-        color = tuple(
-            round(start + (end - start) * ratio)
-            for start, end in zip(start_color, end_color)
-        )
-
-        random_pattern.append(color)
-
-    # ------------------------------------------------------------
-    # Repeat the gradient pattern.
-    # ------------------------------------------------------------
-
-    return [
-        random_pattern[position % pattern_num]
-        for position in range(led_on_num)
-    ]
+    return LedPattern.generate_palette_pattern(
+        led_on_num,
+        pattern_freq,
+        PALETTES[pattern_type],
+        gradient,
+    )

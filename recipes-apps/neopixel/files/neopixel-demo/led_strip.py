@@ -86,6 +86,8 @@ class LedStrip:
         self.pattern_freq = pattern_freq
         self.pattern = led_pattern_gradation.generate(led_on_num, pattern_freq)
         self.generator = led_pattern_gradation.generate
+        self.gradient_enabled: bool | None = None
+        self._status_display_initialized = False
         self.clear()
 
     def init_neopixel_spi(self) -> neopixel_spi.NeoPixel_SPI:
@@ -117,15 +119,30 @@ class LedStrip:
         self.pixels.fill(0)
         self.pixels.show()
 
-    def set_pattern(self, generator, pattern_type = "DEFAULT") -> None:
+    def set_pattern(
+        self,
+        generator,
+        pattern_type="DEFAULT",
+        gradient_enabled: bool | None = None,
+    ) -> None:
         """
         set LED lighting pattern.
         Args:
             generator (dict[PatternType, Callable[[int], list[tuple[int, int, int]]]]): LED pattern generator.
             pattern_type (PatternType): LED pattern type.
+            gradient_enabled (bool | None): Whether to interpolate between palette colors.
         """
         self.generator = generator
-        new_pattern = self.generator(self.led_on_num, self.pattern_freq , pattern_type)
+        self.gradient_enabled = gradient_enabled
+        if gradient_enabled is None:
+            new_pattern = self.generator(self.led_on_num, self.pattern_freq, pattern_type)
+        else:
+            new_pattern = self.generator(
+                self.led_on_num,
+                self.pattern_freq,
+                pattern_type,
+                gradient_enabled,
+            )
         if new_pattern is not None:
             self.pattern = new_pattern
             self.pattern_type = pattern_type
@@ -216,14 +233,14 @@ class LedStrip:
         If led_on_num is changed, need to update pattern.
         """
         self.change_parameter("led_on_num", direction)
-        self.set_pattern(self.generator, self.pattern_type)
+        self.set_pattern(self.generator, self.pattern_type, self.gradient_enabled)
 
     def inc_freq_count(self, direction):
         """
         If inc_freq_count is changed, need to update pattern.
         """
         self.change_parameter("pattern_freq", direction)
-        self.set_pattern(self.generator, self.pattern_type)
+        self.set_pattern(self.generator, self.pattern_type, self.gradient_enabled)
 
     def inc_led_count(self, direction):
         """
@@ -238,14 +255,21 @@ class LedStrip:
         self.start_position %= self.led_count
         self.clear()
         self.pixels = self.init_neopixel_spi()
-        self.set_pattern(self.generator, self.pattern_type)
+        self.set_pattern(self.generator, self.pattern_type, self.gradient_enabled)
 
-    def print_params(self, elapsed_time) -> None:
+    def print_params(self, elapsed_time, pattern_name) -> None:
         """
         Print all LED parameters.
         Args:
-            elapsed_time (float): LED parameter variables name.
+            elapsed_time (float): Time since the current cycle began.
+            pattern_name (str): Name of the selected LED pattern.
         """
+        if self._status_display_initialized:
+            print("\033[1A\r", end="")
+        else:
+            self._status_display_initialized = True
+
+        print(f"{pattern_name:<25}\033[K\033[1B\r", end="")
         print(
             f"\r{elapsed_time:<4.1f} "
             f"P:{self.start_position:<3} ",
@@ -259,6 +283,7 @@ class LedStrip:
             f"Spd:{self.interval_sec:<4.2f} "
             f"Freq:{self.pattern_freq:<2} ",
             "key:",
+            "\033[K",
             end="",
             flush=True
         )

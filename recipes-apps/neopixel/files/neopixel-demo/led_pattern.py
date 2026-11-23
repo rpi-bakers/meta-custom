@@ -3,6 +3,7 @@ LED color and pattern generation utilities.
 """
 
 import math
+from collections.abc import Sequence
 
 class LedPattern:
     """
@@ -36,6 +37,62 @@ class LedPattern:
         """
         if not isinstance(led_count, int) or isinstance(led_count, bool) or led_count < 0:
             raise ValueError("led_on_num must be a non-negative integer")
+
+    @staticmethod
+    def generate_palette_pattern(
+        led_on_num: int,
+        pattern_freq: int,
+        color_stops: Sequence[tuple[int, int, int]],
+        gradient: bool = True,
+    ) -> list[tuple[int, int, int]] | None:
+        """Generate a repeated palette pattern with optional color interpolation."""
+        LedPattern.validate_led_count(led_on_num)
+        if not color_stops:
+            raise ValueError("color_stops must contain at least one color")
+        for index, color in enumerate(color_stops):
+            LedPattern.validate_color(color, f"color_stops[{index}]")
+        if not isinstance(gradient, bool):
+            raise ValueError("gradient must be a boolean")
+        if led_on_num == 0:
+            return None
+        if not isinstance(pattern_freq, int) or isinstance(pattern_freq, bool) or pattern_freq <= 0:
+            raise ValueError("pattern_freq must be a positive integer")
+        if led_on_num == 1:
+            return [tuple(color_stops[0])]
+        if len(color_stops) == 1:
+            return [tuple(color_stops[0])] * led_on_num
+
+        pattern_num = (led_on_num + pattern_freq - 1) // pattern_freq
+        pattern = []
+
+        for index in range(pattern_num):
+            if gradient:
+                position = (
+                    0
+                    if pattern_num == 1
+                    else index * (len(color_stops) - 1) / (pattern_num - 1)
+                )
+                segment = min(int(position), len(color_stops) - 2)
+                ratio = position - segment
+                start_color = color_stops[segment]
+                end_color = color_stops[segment + 1]
+                color = tuple(
+                    round(start + (end - start) * ratio)
+                    for start, end in zip(start_color, end_color)
+                )
+            else:
+                color_index = min(
+                    index * len(color_stops) // pattern_num,
+                    len(color_stops) - 1,
+                )
+                color = tuple(color_stops[color_index])
+
+            pattern.append(color)
+
+        return [
+            pattern[position % pattern_num]
+            for position in range(led_on_num)
+        ]
 
     @staticmethod
     def adjust(

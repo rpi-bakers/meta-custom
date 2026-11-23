@@ -9,7 +9,7 @@ from __future__ import annotations
 import errno
 import time
 from collections import deque
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Callable
 
 from encoder8 import Encoder8
 
@@ -56,13 +56,19 @@ class NeoPixelEncoder:
     Convert rotary movements to keyboard-equivalent input characters.
     """
 
-    def __init__(self, led: LedStrip):
+    def __init__(
+        self,
+        led: LedStrip,
+        on_gradient_toggle: Callable[[], None] | None = None,
+    ):
         self._led = led
         self._encoder = Encoder8()
+        self._on_gradient_toggle = on_gradient_toggle
         self._pending_keys = deque()
         self._increment_remainders = [0] * 8
         self._page_index = 0
         self._previous_button_1 = None
+        self._previous_button_8 = None
         self._previous_switch = None
         self._next_encoder_poll = 0.0
 
@@ -101,15 +107,20 @@ class NeoPixelEncoder:
             raise
 
         button_1_pressed = self._previous_button_1 is False and buttons[0]
+        button_8_pressed = self._previous_button_8 is False and buttons[7]
         switch_changed = self._previous_switch is not None and switch != self._previous_switch
         switch_initialized = self._previous_switch is None
         self._previous_button_1 = buttons[0]
+        self._previous_button_8 = buttons[7]
         self._previous_switch = switch
         self._next_encoder_poll = time.monotonic() + ENCODER_POLL_INTERVAL
 
         if button_1_pressed: # cycle encoder pages
             self._page_index = (self._page_index + 1) % len(ENCODER_PAGES)
             print(f"\nEncoder page: {ENCODER_PAGES[self._page_index][0]}")
+
+        if button_8_pressed and self._on_gradient_toggle is not None:
+            self._on_gradient_toggle()
 
         if switch_initialized or switch_changed:
             direction = -1 if switch else 1

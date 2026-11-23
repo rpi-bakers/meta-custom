@@ -110,8 +110,9 @@ def main():
     keyconfig: ConfigKeyBind | None = None
 
     try:
+        keyconfig = ConfigKeyBind(led, settings["PATTERN"])
         try:
-            encoder = NeoPixelEncoder(led)
+            encoder = NeoPixelEncoder(led, keyconfig.toggle_gradient)
         except OSError as error:
             logger.warning(
                 "Unit 8Encoder unavailable; keyboard controls remain active: %s",
@@ -119,11 +120,10 @@ def main():
             )
         keyboard = KeyInput()
         timekeeper = TimeKeeper(settings["TIME_INTERVAL"], led.on_time_interval)
-        keyconfig = ConfigKeyBind(led, settings["PATTERN"])
 
         led.clear()
         timekeeper.start()
-        led.print_params(0)
+        led.print_params(0, keyconfig.pattern)
 
         while True:
             key = keyboard.read()
@@ -134,7 +134,7 @@ def main():
                     encoder = _handle_encoder_error(error, encoder)
 
             function = keyconfig.functions.get(key, None)
-            led.print_params(timekeeper.elapsed_time)
+            led.print_params(timekeeper.elapsed_time, keyconfig.pattern)
             if function is not None:
                 timekeeper.stop()
                 function()

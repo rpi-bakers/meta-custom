@@ -10,6 +10,8 @@ from led_pattern_random import generate as rdm_generator
 from led_pattern_gradation import generate as grd_generator
 from led_pattern_halloween import PatternType as Hw
 from led_pattern_halloween import generate as hlw_generator
+from led_pattern_christmas import PatternType as Xmas
+from led_pattern_christmas import generate as xmas_generator
 
 class QuitRequested(Exception):
     """Raised when the user presses q."""
@@ -33,6 +35,11 @@ class ConfigKeyBind:
             "halloween_vampire_night": (hlw_generator, Hw.VAMPIRE_NIGHT),
             "halloween_ghostly_moon": (hlw_generator, Hw.GHOSTLY_MOON),
             "halloween_black_cat": (hlw_generator, Hw.BLACK_CAT),
+            "christmas_classic": (xmas_generator, Xmas.CLASSIC),
+            "christmas_candy_cane": (xmas_generator, Xmas.CANDY_CANE),
+            "christmas_golden_night": (xmas_generator, Xmas.GOLDEN_NIGHT),
+            "christmas_winter_frost": (xmas_generator, Xmas.WINTER_FROST),
+            "christmas_holly_berry": (xmas_generator, Xmas.HOLLY_BERRY),
         }
         self._mode_patterns = {
             "gradation": ("gradation",),
@@ -45,8 +52,21 @@ class ConfigKeyBind:
                 "halloween_ghostly_moon",
                 "halloween_black_cat",
             ),
+            "christmas": (
+                "christmas_classic",
+                "christmas_candy_cane",
+                "christmas_golden_night",
+                "christmas_winter_frost",
+                "christmas_holly_berry",
+            ),
         }
         self._modes = tuple(self._mode_patterns)
+        self._gradient_patterns = frozenset(
+            pattern
+            for mode in ("gradation", "rainbow", "halloween", "christmas")
+            for pattern in self._mode_patterns[mode]
+        )
+        self.gradient_enabled = True
         self.pattern = "gradation"
         self.mode = "gradation"
         self._select_pattern(pattern)
@@ -84,7 +104,12 @@ class ConfigKeyBind:
     ###############################################################################################
     def _select_pattern(self, pattern):
         generator, pattern_type = self._patterns[pattern]
-        self._led.set_pattern(generator, pattern_type)
+        gradient_enabled = (
+            self.gradient_enabled
+            if pattern in self._gradient_patterns
+            else None
+        )
+        self._led.set_pattern(generator, pattern_type, gradient_enabled)
         self.pattern = pattern
         self.mode = next(
             mode
@@ -106,6 +131,11 @@ class ConfigKeyBind:
         next_index = (index + direction) % len(self._modes)
         next_mode = self._modes[next_index]
         self._select_pattern(self._mode_patterns[next_mode][0])
+
+    def toggle_gradient(self):
+        self.gradient_enabled = not self.gradient_enabled
+        if self.pattern in self._gradient_patterns:
+            self._select_pattern(self.pattern)
 
     @staticmethod
     def _quit_apps():
