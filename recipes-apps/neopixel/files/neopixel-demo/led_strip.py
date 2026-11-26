@@ -87,7 +87,6 @@ class LedStrip:
         self.pattern = led_pattern_gradation.generate(led_on_num, pattern_freq)
         self.generator = led_pattern_gradation.generate
         self.gradient_enabled: bool | None = None
-        self._status_display_initialized = False
         self.clear()
 
     def init_neopixel_spi(self) -> neopixel_spi.NeoPixel_SPI:
@@ -257,33 +256,3 @@ class LedStrip:
         self.pixels = self.init_neopixel_spi()
         self.set_pattern(self.generator, self.pattern_type, self.gradient_enabled)
 
-    def print_params(self, elapsed_time, pattern_name) -> None:
-        """
-        Print all LED parameters.
-        Args:
-            elapsed_time (float): Time since the current cycle began.
-            pattern_name (str): Name of the selected LED pattern.
-        """
-        if self._status_display_initialized:
-            print("\033[1A\r", end="")
-        else:
-            self._status_display_initialized = True
-
-        print(f"{pattern_name:<25}\033[K\033[1B\r", end="")
-        print(
-            f"\r{elapsed_time:<4.1f} "
-            f"P:{self.start_position:<3} ",
-            f"LED:{self.led_count:<3} "
-            f"On:{self.led_on_num:<3} "
-            f"Br:{self.max_brightness:<3} "
-            f"On:{self.on_time:<3.1f} "
-            f"Off:{self.off_time:<3.1f} "
-            f"In:{self.fade_in_rate:<3} "
-            f"Out:{self.fade_out_rate:<3} "
-            f"Spd:{self.interval_sec:<4.2f} "
-            f"Freq:{self.pattern_freq:<2} ",
-            "key:",
-            "\033[K",
-            end="",
-            flush=True
-        )

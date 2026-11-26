@@ -69,6 +69,11 @@ BBLAYERS += " \
   ##OEROOT##/../meta-openjdk-temurin \
 "
 
+# python textual
+BBLAYERS += " \
+  ##OEROOT##/../meta-chimeratk \
+"
+
 # Hailo AI (official meta-hailo Yocto integration)
 BBLAYERS += " \
   ##OEROOT##/../meta-hailo/meta-hailo-accelerator \

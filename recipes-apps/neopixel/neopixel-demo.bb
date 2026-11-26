@@ -10,6 +10,7 @@ S = "${WORKDIR}"
 
 RDEPENDS:${PN} += " \
     python3-adafruit-circuitpython-neopixel-spi \
+    python3-textual \
 "
 
 do_install() {

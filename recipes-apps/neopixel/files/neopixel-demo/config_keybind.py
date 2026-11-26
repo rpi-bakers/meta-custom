@@ -96,8 +96,20 @@ class ConfigKeyBind:
             ";": lambda: led.inc_freq_count(-1),
             "[": lambda: led.inc_led_count(1),
             "]": lambda: led.inc_led_count(-1),
+            "z": self.toggle_gradient,
             "x": lambda: led.reverse_direction(),
         }
+
+    @property
+    def mode_position(self) -> tuple[int, int]:
+        """Return the one-based current mode position and total mode count."""
+        return self._modes.index(self.mode) + 1, len(self._modes)
+
+    @property
+    def pattern_position(self) -> tuple[int, int]:
+        """Return the one-based pattern position and count within the mode."""
+        patterns = self._mode_patterns[self.mode]
+        return patterns.index(self.pattern) + 1, len(patterns)
 
     ###############################################################################################
     # private
@@ -139,5 +151,4 @@ class ConfigKeyBind:
 
     @staticmethod
     def _quit_apps():
-        print("quit LED control.")
         raise QuitRequested

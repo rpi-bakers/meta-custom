@@ -7,6 +7,7 @@ Translate Unit 8Encoder rotations into existing NeoPixel key bindings.
 from __future__ import annotations
 
 import errno
+import logging
 import time
 from collections import deque
 from typing import TYPE_CHECKING, Callable
@@ -16,7 +17,7 @@ from encoder8 import Encoder8
 if TYPE_CHECKING:
     from led_strip import LedStrip
 
-ENCODER_POLL_INTERVAL = 0.1
+ENCODER_POLL_INTERVAL = 0.05
 ENCODER_TIMEOUT_RETRY_INTERVAL = 1.0
 ENCODER_REMOTE_IO_RETRY_INTERVAL = 0.25
 I2C_REMOTE_IO_ERRNO = getattr(errno, "EREMOTEIO", 121)
@@ -24,32 +25,35 @@ RECOVERABLE_I2C_ERRNOS = (errno.ETIMEDOUT, I2C_REMOTE_IO_ERRNO)
 
 LED_DEVICE_SETTINGS = (
     # R / L rotate
-    "[", "]",  # ch.0
-    "w", "s",  # ch.1
-    "o", "l",  # ch.2
-    "e", "d",  # ch.3
-    "_", "_",  # ch.4
-    "_", "_",  # ch.5
-    "1", "2",  # ch.6: cycle modes
-    "3", "4",  # ch.7: cycle patterns in the current mode
+    "[", "]",  # ch.1
+    "w", "s",  # ch.2
+    "o", "l",  # ch.3
+    "e", "d",  # ch.4
+    "i", "k",  # ch.5
+    "p", ";",  # ch.6
+    "1", "2",  # ch.7: cycle modes
+    "3", "4",  # ch.8: cycle patterns in the current mode
 )
 
 TIMING_FADE_SETTINGS = (
     # R / L rotate
-    "r", "f",  # ch.0
-    "t", "g",  # ch.1
-    "y", "h",  # ch.2
-    "u", "j",  # ch.3
-    "i", "k",  # ch.4
-    "p", ";",  # ch.5
-    "1", "2",  # ch.6: cycle modes
-    "3", "4",  # ch.7: cycle patterns in the current mode
+    "r", "f",  # ch.1
+    "t", "g",  # ch.2
+    "y", "h",  # ch.3
+    "u", "j",  # ch.4
+    "i", "k",  # ch.5
+    "p", ";",  # ch.6
+    "1", "2",  # ch.7: cycle modes
+    "3", "4",  # ch.8: cycle patterns in the current mode
 )
 
 ENCODER_PAGES = (
     ("LED_DEVICE", LED_DEVICE_SETTINGS),
     ("TIMING_FADE", TIMING_FADE_SETTINGS),
 )
+
+logger = logging.getLogger(__name__)
+
 
 class NeoPixelEncoder:
     """
@@ -60,10 +64,12 @@ class NeoPixelEncoder:
         self,
         led: LedStrip,
         on_gradient_toggle: Callable[[], None] | None = None,
+        on_direction_change: Callable[[int], None] | None = None,
     ):
         self._led = led
         self._encoder = Encoder8()
         self._on_gradient_toggle = on_gradient_toggle
+        self._on_direction_change = on_direction_change
         self._pending_keys = deque()
         self._increment_remainders = [0] * 8
         self._page_index = 0
@@ -71,6 +77,23 @@ class NeoPixelEncoder:
         self._previous_button_8 = None
         self._previous_switch = None
         self._next_encoder_poll = 0.0
+        self._last_poll_succeeded = False
+
+    @property
+    def page_name(self) -> str:
+        """Return the active encoder page name."""
+        return ENCODER_PAGES[self._page_index][0]
+
+    @property
+    def last_poll_succeeded(self) -> bool:
+        """Return whether the most recent I2C poll completed successfully."""
+        return self._last_poll_succeeded
+
+    def drain_pending_keys(self) -> tuple[str, ...]:
+        """Return and remove all queued keys in their original order."""
+        keys = tuple(self._pending_keys)
+        self._pending_keys.clear()
+        return keys
 
     def read_encoder_inputs(self):
         """
@@ -87,6 +110,7 @@ class NeoPixelEncoder:
         try:
             increments, buttons, switch = self._encoder.read_inputs()
         except OSError as error:
+            self._last_poll_succeeded = False
             retry_interval = (
                 ENCODER_TIMEOUT_RETRY_INTERVAL
                 if error.errno == errno.ETIMEDOUT
@@ -106,6 +130,7 @@ class NeoPixelEncoder:
                     ) from error
             raise
 
+        self._last_poll_succeeded = True
         button_1_pressed = self._previous_button_1 is False and buttons[0]
         button_8_pressed = self._previous_button_8 is False and buttons[7]
         switch_changed = self._previous_switch is not None and switch != self._previous_switch
@@ -115,9 +140,9 @@ class NeoPixelEncoder:
         self._previous_switch = switch
         self._next_encoder_poll = time.monotonic() + ENCODER_POLL_INTERVAL
 
-        if button_1_pressed: # cycle encoder pages
+        if button_1_pressed:
             self._page_index = (self._page_index + 1) % len(ENCODER_PAGES)
-            print(f"\nEncoder page: {ENCODER_PAGES[self._page_index][0]}")
+            logger.debug("Encoder page changed to %s", self.page_name)
 
         if button_8_pressed and self._on_gradient_toggle is not None:
             self._on_gradient_toggle()
@@ -125,8 +150,14 @@ class NeoPixelEncoder:
         if switch_initialized or switch_changed:
             direction = -1 if switch else 1
             if self._led.direction != direction:
-                self._led.set_direction(direction)
-                print(f"\nMOVE_REVERSE: {'on' if switch else 'off'}")
+                if self._on_direction_change is None:
+                    self._led.set_direction(direction)
+                else:
+                    self._on_direction_change(direction)
+                logger.debug(
+                    "Encoder direction changed to %s",
+                    "reverse" if switch else "forward",
+                )
 
         current_keymap = ENCODER_PAGES[self._page_index][1]
         for channel, increment in enumerate(increments):

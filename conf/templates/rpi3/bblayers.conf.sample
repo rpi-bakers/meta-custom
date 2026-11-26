@@ -61,6 +61,11 @@ BBLAYERS += " \
   ##OEROOT##/../meta-openjdk-temurin \
 "
 
+# python textual
+BBLAYERS += " \
+  ##OEROOT##/../meta-chimeratk \
+"
+
 # Hailo AI can not use on rpi3
 BBMASK += " \
   ##OEROOT##/../meta-custom/recipes-multimedia/hailo-post-processes/hailo-post-processes_5.3.0.bbappend \

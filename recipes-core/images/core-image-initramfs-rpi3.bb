@@ -7,6 +7,7 @@ PACKAGE_INSTALL = " \
     busybox \
     base-files \
     bash \
+    tmux \
     neopixel-demo \
     i2c-tools \
     sl \

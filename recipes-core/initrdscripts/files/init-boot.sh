@@ -19,17 +19,17 @@ env
 echo "============================================================================="
 echo
 
-# Set terminal size to 120x120 for UART console.
-stty cols 120 rows 120
+# Set terminal size to Raspberry Pi DSI monitor 100x30 for UART console.
+stty cols 100 rows 30
 
 #mount sd card boot partiton
 mount /dev/mmcblk0p1 /mnt
 
 # UART :login skip
-setsid getty -L -n -l /bin/sh ttyS0 115200 vt100 &
+setsid getty -L -n -l /bin/sh ttyS0 115200 xterm-256color &
 
 # DSI :login skip
-setsid getty -L -n -l /bin/sh tty1 0 vt100 &
+setsid getty -L -n -l /bin/sh tty1 0 xterm-256color &
 
 # PID 1 must stay alive
 while true
