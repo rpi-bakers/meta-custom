@@ -7,4 +7,6 @@ SRC_URI:append = " \
     file://disable-in-tree-hailo.cfg \
     file://enable-spi.cfg \
     file://enable-i2c.cfg \
+    file://enable-touchscreen.cfg \
+    file://enable-dsi-panel.cfg \
 "

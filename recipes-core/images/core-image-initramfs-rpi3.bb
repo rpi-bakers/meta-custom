@@ -12,6 +12,7 @@ PACKAGE_INSTALL = " \
     i2c-tools \
     sl \
     test-unit8encoder \
+    evtest \
 "
 
 INITRAMFS_IMAGE = ""
