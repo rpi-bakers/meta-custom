@@ -1,0 +1,4 @@
+# short-description: Create a Raspberry Pi initramfs-only SD card image
+# long-description: A single FAT boot partition holds Raspberry Pi boot files.
+
+part /boot --source bootimg-partition --ondisk mmcblk0 --fstype=vfat --label boot --active --align 4096 --fixed-size 1024M
