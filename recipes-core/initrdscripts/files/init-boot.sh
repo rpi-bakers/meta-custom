@@ -57,8 +57,15 @@ stty cols 100 rows 30
 # UART :login skip
 setsid getty -L -n -l /bin/sh ttyS0 115200 xterm-256color &
 
-# DSI :login skip
-setsid getty -L -n -l /bin/sh tty1 0 xterm-256color &
+RECT=$(cat /sys/class/graphics/fb0/virtual_size)
+
+# 800,480 DSI monitor
+if [ "$RECT" != "800,480" ]; then
+    setfont -d
+fi
+
+# DSI: run the LED demo on the monitor, then provide an interactive shell.
+setsid getty -L -n -l /usr/bin/neopixel/tty1-shell tty1 0 xterm-256color &
 
 # PID 1 must stay alive
 while true

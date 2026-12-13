@@ -10,9 +10,11 @@ PACKAGE_INSTALL = " \
     tmux \
     neopixel-demo \
     i2c-tools \
-    sl \
-    test-unit8encoder \
+    kbd \
+    kbd-consolefonts \
     evtest \
+    test-unit8encoder \
+    sl \
 "
 
 INITRAMFS_IMAGE = ""

@@ -46,7 +46,10 @@ FADE_OUT_RATE = 80
 MOVE_REVERSE = False
 PATTERN_FREQ = 10
 
-SETTINGS_PATH = Path(__file__).with_name("settings.json")
+SETTINGS_DIR = "/mnt/neopixel-demo"
+#SETTINGS_DIR = Path(__file__).parent
+
+SETTINGS_PATH = Path(SETTINGS_DIR).with_name("settings.json")
 
 DEFAULT_SETTINGS = {
     "LED_NUM": LED_NUM,

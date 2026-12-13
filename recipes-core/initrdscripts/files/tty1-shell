@@ -1,0 +1,7 @@
+#!/bin/sh
+
+/usr/bin/neopixel/blink.py
+status=$?
+
+printf '\nNeoPixel demo exited with status %s. Run /usr/bin/neopixel/blink.py to start it again.\n' "$status"
+exec /bin/sh -i
