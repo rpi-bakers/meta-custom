@@ -6,6 +6,12 @@ import json
 import math
 from pathlib import Path
 
+from led_pattern_christmas_wreath import (
+    DEFAULT_REGIONS,
+    PRESET_NAMES,
+    ChristmasWreathRenderer,
+)
+
 # --------------------------------------------------------------------------------------------------
 # Device settings
 # --------------------------------------------------------------------------------------------------
@@ -14,7 +20,7 @@ from pathlib import Path
 # Depends on power supply current and SPI bus frequency
 # In a experiment, 164 LEDs worked at 5V, 1.8A.
 # --------------------------------------------------------------------------------------------------
-LED_NUM = 164
+LED_NUM = 79
 MAX_BRIGHTNESS = 5
 
 # --------------------------------------------------------------------------------------------------
@@ -46,9 +52,8 @@ FADE_OUT_RATE = 80
 MOVE_REVERSE = False
 PATTERN_FREQ = 10
 
-SETTINGS_DIR = "/mnt/neopixel-demo"
-#SETTINGS_DIR = Path(__file__).parent
-
+SETTINGS_DIR = Path("/mnt/neopixel-demo")
+SETTINGS_DIR.mkdir(parents=True, exist_ok=True)
 SETTINGS_PATH = Path(SETTINGS_DIR).with_name("settings.json")
 
 DEFAULT_SETTINGS = {
@@ -65,6 +70,10 @@ DEFAULT_SETTINGS = {
     "PATTERN_FREQ": PATTERN_FREQ,
     "MOVE_REVERSE": MOVE_REVERSE,
     "PATTERN": "gradation",
+    "WREATH_REGIONS": {
+        name: region.copy()
+        for name, region in DEFAULT_REGIONS.items()
+    },
 }
 
 PATTERN_OPTIONS = (
@@ -81,7 +90,7 @@ PATTERN_OPTIONS = (
     "christmas_golden_night",
     "christmas_winter_frost",
     "christmas_holly_berry",
-)
+) + PRESET_NAMES
 
 
 def _validate_settings(settings):
@@ -137,6 +146,15 @@ def _validate_settings(settings):
         raise ValueError("MOVE_REVERSE in settings.json must be a boolean")
     if not isinstance(validated["PATTERN"], str) or validated["PATTERN"] not in PATTERN_OPTIONS:
         raise ValueError("PATTERN in settings.json is not a supported pattern")
+
+    try:
+        renderer = ChristmasWreathRenderer(
+            validated["LED_NUM"],
+            settings.get("WREATH_REGIONS", DEFAULT_SETTINGS["WREATH_REGIONS"]),
+        )
+    except (TypeError, ValueError) as error:
+        raise ValueError(f"Invalid WREATH_REGIONS in settings.json: {error}") from error
+    validated["WREATH_REGIONS"] = renderer.regions
 
     return validated
 

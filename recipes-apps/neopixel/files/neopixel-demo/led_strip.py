@@ -8,6 +8,7 @@ import neopixel_spi
 import led_pattern_gradation
 
 from led_pattern import LedPattern
+from led_pattern_christmas_wreath import ChristmasWreathRenderer
 
 # parameter name        step,   min, max
 PARAMS_RANGE = {
@@ -87,6 +88,8 @@ class LedStrip:
         self.pattern = led_pattern_gradation.generate(led_on_num, pattern_freq)
         self.generator = led_pattern_gradation.generate
         self.gradient_enabled: bool | None = None
+        self.wreath_renderer: ChristmasWreathRenderer | None = None
+        self.wreath_regions = None
         self.clear()
 
     def init_neopixel_spi(self) -> neopixel_spi.NeoPixel_SPI:
@@ -145,6 +148,42 @@ class LedStrip:
         if new_pattern is not None:
             self.pattern = new_pattern
             self.pattern_type = pattern_type
+            self.wreath_renderer = None
+
+    def configure_wreath_regions(self, regions) -> None:
+        """Store the user-configured wreath layout for preset selection."""
+        self.wreath_regions = regions
+
+    def set_wreath_preset(self, preset_name, regions=None) -> None:
+        """Enable wreath rendering with validated region mapping and preset."""
+        if regions is not None:
+            self.configure_wreath_regions(regions)
+        if (
+            self.wreath_renderer is None
+            or self.wreath_renderer.regions != self.wreath_regions
+        ):
+            self.wreath_renderer = ChristmasWreathRenderer(
+                self.led_count,
+                self.wreath_regions,
+            )
+            self.wreath_regions = self.wreath_renderer.regions
+        self.wreath_renderer.set_preset(preset_name)
+        self._show_wreath_frame(0)
+
+    def _show_wreath_frame(self, elapsed_time) -> None:
+        self.set_color(
+            0,
+            self.wreath_renderer.render(
+                elapsed_time,
+                self.max_brightness,
+                on_time=self.on_time,
+                off_time=self.off_time,
+                fade_in_rate=self.fade_in_rate,
+                fade_out_rate=self.fade_out_rate,
+                switching_speed=self.interval_sec,
+                direction=self.direction,
+            ),
+        )
 
     def set_color(self, start_offset, pattern) -> None:
         """
@@ -183,6 +222,10 @@ class LedStrip:
         Args:
             elapsed_time (int): elapsed time from start.
         """
+        if self.wreath_renderer is not None:
+            self._show_wreath_frame(elapsed_time)
+            return
+
         adjusted_pattern = LedPattern.adjust(
             self.pattern,
             elapsed_time,
@@ -246,6 +289,20 @@ class LedStrip:
         If led_count is changed, NeoPixel_SPI needs to be reinitialized.
         """
         previous_count = self.led_count
+        wreath_renderer = self.wreath_renderer
+        if direction < 0:
+            region_config = (
+                wreath_renderer.regions
+                if wreath_renderer is not None
+                else self.wreath_regions
+            )
+            if region_config is not None:
+                minimum_led_count = max(
+                    region["start"] + region["count"]
+                    for region in region_config.values()
+                )
+                if self.led_count - 1 < minimum_led_count:
+                    return
         self.change_parameter("led_count", direction)
         if self.led_count == previous_count:
             return
@@ -254,5 +311,12 @@ class LedStrip:
         self.start_position %= self.led_count
         self.clear()
         self.pixels = self.init_neopixel_spi()
-        self.set_pattern(self.generator, self.pattern_type, self.gradient_enabled)
+        if wreath_renderer is not None:
+            preset_name = wreath_renderer.preset_name
+            regions = wreath_renderer.regions
+            self.wreath_renderer = ChristmasWreathRenderer(self.led_count, regions)
+            self.wreath_renderer.set_preset(preset_name)
+            self._show_wreath_frame(0)
+        else:
+            self.set_pattern(self.generator, self.pattern_type, self.gradient_enabled)
 

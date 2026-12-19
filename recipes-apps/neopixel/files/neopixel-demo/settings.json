@@ -11,5 +11,23 @@
     "TIME_INTERVAL": 0.1,
     "PATTERN_FREQ": 10,
     "MOVE_REVERSE": false,
-    "PATTERN": "gradation"
+    "PATTERN": "gradation",
+    "WREATH_REGIONS": {
+        "outer": {
+            "start": 0,
+            "count": 48,
+            "direction": 1,
+            "brightness": 100,
+            "color": null,
+            "animation": null
+        },
+        "inner": {
+            "start": 48,
+            "count": 31,
+            "direction": 1,
+            "brightness": 100,
+            "color": null,
+            "animation": null
+        }
+    }
 }

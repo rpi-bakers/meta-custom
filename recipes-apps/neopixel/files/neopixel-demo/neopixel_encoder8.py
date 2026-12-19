@@ -65,15 +65,18 @@ class NeoPixelEncoder:
         led: LedStrip,
         on_gradient_toggle: Callable[[], None] | None = None,
         on_direction_change: Callable[[int], None] | None = None,
+        on_animation_toggle: Callable[[], None] | None = None,
     ):
         self._led = led
         self._encoder = Encoder8()
         self._on_gradient_toggle = on_gradient_toggle
         self._on_direction_change = on_direction_change
+        self._on_animation_toggle = on_animation_toggle
         self._pending_keys = deque()
         self._increment_remainders = [0] * 8
         self._page_index = 0
         self._previous_button_1 = None
+        self._previous_button_2 = None
         self._previous_button_8 = None
         self._previous_switch = None
         self._next_encoder_poll = 0.0
@@ -132,10 +135,12 @@ class NeoPixelEncoder:
 
         self._last_poll_succeeded = True
         button_1_pressed = self._previous_button_1 is False and buttons[0]
+        button_2_pressed = self._previous_button_2 is False and buttons[1]
         button_8_pressed = self._previous_button_8 is False and buttons[7]
         switch_changed = self._previous_switch is not None and switch != self._previous_switch
         switch_initialized = self._previous_switch is None
         self._previous_button_1 = buttons[0]
+        self._previous_button_2 = buttons[1]
         self._previous_button_8 = buttons[7]
         self._previous_switch = switch
         self._next_encoder_poll = time.monotonic() + ENCODER_POLL_INTERVAL
@@ -146,6 +151,9 @@ class NeoPixelEncoder:
 
         if button_8_pressed and self._on_gradient_toggle is not None:
             self._on_gradient_toggle()
+
+        if button_2_pressed and self._on_animation_toggle is not None:
+            self._on_animation_toggle()
 
         if switch_initialized or switch_changed:
             direction = -1 if switch else 1

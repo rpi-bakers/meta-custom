@@ -40,6 +40,7 @@ def _save_settings(cfg, led, timekeeper, settings, keyconfig):
             if keyconfig is not None
             else settings["PATTERN"]
         ),
+        "WREATH_REGIONS": settings["WREATH_REGIONS"],
     })
 
 # ==================================================================================================
@@ -70,7 +71,11 @@ def main():
         settings["PATTERN_FREQ"],
     )
     led.set_direction(-1 if settings["MOVE_REVERSE"] else 1)
-    keyconfig = ConfigKeyBind(led, settings["PATTERN"])
+    keyconfig = ConfigKeyBind(
+        led,
+        settings["PATTERN"],
+        settings["WREATH_REGIONS"],
+    )
     timekeeper = TimeKeeper(settings["TIME_INTERVAL"], led.on_time_interval)
     dashboard = NeoPixelDashboard(led, keyconfig, timekeeper)
 

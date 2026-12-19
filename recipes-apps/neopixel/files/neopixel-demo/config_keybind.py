@@ -12,6 +12,7 @@ from led_pattern_halloween import PatternType as Hw
 from led_pattern_halloween import generate as hlw_generator
 from led_pattern_christmas import PatternType as Xmas
 from led_pattern_christmas import generate as xmas_generator
+from led_pattern_christmas_wreath import PRESET_NAMES
 
 class QuitRequested(Exception):
     """Raised when the user presses q."""
@@ -21,11 +22,13 @@ class ConfigKeyBind:
     key bindings for NeoPixel demo.
     """
 
-    def __init__(self, led: LedStrip, pattern="gradation"):
+    def __init__(self, led: LedStrip, pattern="gradation", wreath_regions=None):
         """
         init class.
         """
         self._led = led
+        self._wreath_regions = wreath_regions
+        self._led.configure_wreath_regions(wreath_regions)
         self._patterns = {
             "gradation": (grd_generator, "DEFAULT"),
             "rainbow": (rbw_generator, "DEFAULT"),
@@ -41,6 +44,7 @@ class ConfigKeyBind:
             "christmas_winter_frost": (xmas_generator, Xmas.WINTER_FROST),
             "christmas_holly_berry": (xmas_generator, Xmas.HOLLY_BERRY),
         }
+        self._wreath_patterns = PRESET_NAMES
         self._mode_patterns = {
             "gradation": ("gradation",),
             "rainbow": ("rainbow",),
@@ -59,6 +63,7 @@ class ConfigKeyBind:
                 "christmas_winter_frost",
                 "christmas_holly_berry",
             ),
+            "christmas_wreath": self._wreath_patterns,
         }
         self._modes = tuple(self._mode_patterns)
         self._gradient_patterns = frozenset(
@@ -115,6 +120,12 @@ class ConfigKeyBind:
     # private
     ###############################################################################################
     def _select_pattern(self, pattern):
+        if pattern in self._wreath_patterns:
+            self._led.set_wreath_preset(pattern, self._wreath_regions)
+            self.pattern = pattern
+            self.mode = "christmas_wreath"
+            return
+
         generator, pattern_type = self._patterns[pattern]
         gradient_enabled = (
             self.gradient_enabled

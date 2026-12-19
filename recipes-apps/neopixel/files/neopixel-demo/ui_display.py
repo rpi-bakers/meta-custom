@@ -18,6 +18,7 @@ from textual.worker import Worker, WorkerCancelled, get_current_worker
 from rich.text import Text
 
 from config_keybind import QuitRequested
+from led_pattern_christmas_wreath import PRESETS
 from neopixel_encoder8 import NeoPixelEncoder, RECOVERABLE_I2C_ERRNOS
 
 
@@ -92,6 +93,7 @@ KEY_HIGHLIGHT_TARGETS = {
     "4": ("pattern",),
     "z": ("gradient",),
     "x": ("direction",),
+    " ": ("animation",),
 }
 
 
@@ -215,8 +217,10 @@ class NeoPixelDashboard(App[None]):
         self._animation_worker: Worker[None] | None = None
         self._animation_stop = threading.Event()
         self._animation_wake = threading.Event()
+        self._animation_paused = False
         self._control_queue: queue.Queue[ControlBatch] = queue.Queue()
         self._displayed_values: dict[str, str] = {}
+        self._displayed_wreath_preview: tuple[str, ...] | None = None
         self._highlighted_until: dict[str, float] = {}
         self._controller_page: str | None = None
         self._encoder_status = "Starting"
@@ -237,6 +241,7 @@ class NeoPixelDashboard(App[None]):
                 (
                     ("Position", "position", "o / l"),
                     ("Time [second]", "elapsed", "--"),
+                    ("Animation", "animation", "Space"),
                 ),
             )
             yield self._section(
@@ -262,12 +267,17 @@ class NeoPixelDashboard(App[None]):
                     ("Cycle number of patterns", "frequency", "p / ;"),
                     ("Mode", "mode", "1 / 2"),
                     ("Pattern", "pattern", "3 / 4"),
+                    ("Wreath colors", "wreath_colors", ""),
                     ("Smooth gradations [On/Off]", "gradient", "z"),
                     ("Direction [Forward/Reverse]", "direction", "x"),
                 ),
             )
             yield Static(Text(""), id="status-line", markup=False)
-            yield Static(Text("q / Ctrl+Q: quit"), id="footer-line", markup=False)
+            yield Static(
+                Text("q / Ctrl+Q: quit"),
+                id="footer-line",
+                markup=False,
+            )
 
     def on_mount(self) -> None:
         self.timekeeper.start()
@@ -284,6 +294,7 @@ class NeoPixelDashboard(App[None]):
                 self.led,
                 self._toggle_gradient_from_worker,
                 self._set_direction_from_worker,
+                self._toggle_animation_from_worker,
             )
         except OSError as error:
             self._encoder_status = "Unavailable"
@@ -360,7 +371,8 @@ class NeoPixelDashboard(App[None]):
 
             now = time.monotonic()
             if now >= next_tick:
-                self.timekeeper.tick()
+                if not self._animation_paused:
+                    self.timekeeper.tick()
                 next_tick = now + self.timekeeper.interval
 
     def on_key(self, event: events.Key) -> None:
@@ -372,6 +384,13 @@ class NeoPixelDashboard(App[None]):
             "left_bracket": "[",
             "right_bracket": "]",
         }.get(key, key)
+        if key in (" ", "space"):
+            event.stop()
+            self._queue_controls(
+                ((self._toggle_animation, ("animation",)),),
+                "Keyboard: Space",
+            )
+            return
         if key not in self.keyconfig.functions:
             return
 
@@ -383,6 +402,7 @@ class NeoPixelDashboard(App[None]):
         self._expire_highlights()
         self._update("position", f"{self.led.start_position} / {self.led.led_count}")
         self._update("elapsed", f"{self.timekeeper.elapsed_time:.1f}")
+        self._update("animation", "Paused" if self._animation_paused else "Running")
         self._update(
             "led_count",
             f"{self.led.led_on_num:03d} / {self.led.led_count:03d}",
@@ -401,10 +421,13 @@ class NeoPixelDashboard(App[None]):
             f"[{mode_position}/{mode_count}] {self.keyconfig.mode}",
         )
         pattern_position, pattern_count = self.keyconfig.pattern_position
+        preset = PRESETS.get(self.keyconfig.pattern)
+        pattern_label = self.keyconfig.pattern if preset is None else preset.label
         self._update(
             "pattern",
-            f"[{pattern_position}/{pattern_count}] {self.keyconfig.pattern}",
+            f"[{pattern_position}/{pattern_count}] {pattern_label}",
         )
+        self._refresh_wreath_preview()
         self._update(
             "gradient",
             "On" if self.keyconfig.gradient_enabled else "Off",
@@ -477,6 +500,7 @@ class NeoPixelDashboard(App[None]):
                 "off_time",
                 "fade_in",
                 "fade_out",
+                "animation",
             )
         }
         device_bindings = {
@@ -497,11 +521,53 @@ class NeoPixelDashboard(App[None]):
             "pattern": "[ch.8]",
             "gradient": "[ch.8]-Push",
             "direction": "SW 1/0",
+            "animation": "Ch2.Push",
         }
         bindings.update(common_bindings)
         bindings.update(device_bindings if page == "LED_DEVICE" else timing_bindings)
         for value_id, controller in bindings.items():
             self._update_widget(f"control-{value_id}", controller)
+
+    def _refresh_wreath_preview(self) -> None:
+        preset = PRESETS.get(self.keyconfig.pattern)
+        if preset is None:
+            preview = ()
+            text = Text("Not a wreath preset", style="dim")
+        else:
+            colors = (
+                "#" + "".join(f"{channel:02X}" for channel in preset.outer_color),
+                "#" + "".join(f"{channel:02X}" for channel in preset.inner_color),
+            )
+            accents = tuple(
+                "#" + "".join(f"{channel:02X}" for channel in color)
+                for color in preset.accent_colors or (preset.accent_color,)
+            )
+            preview = (*colors, *accents)
+            parts = [
+                ("Outer ", "bold"),
+                (colors[0], f"bold {colors[0]}"),
+                ("  Inner ", "bold"),
+                (colors[1], f"bold {colors[1]}"),
+                ("  Accent ", "bold"),
+            ]
+            for index, color in enumerate(accents):
+                if index:
+                    parts.append((", ", "bold"))
+                parts.append((color, f"bold {color}"))
+            text = Text.assemble(*parts)
+
+        if self._displayed_wreath_preview == preview:
+            return
+        self.query_one("#value-wreath_colors", Static).update(text)
+        self._displayed_wreath_preview = preview
+
+    def _toggle_animation(self) -> None:
+        if self._animation_paused:
+            self.timekeeper.start()
+            self._animation_paused = False
+            return
+        self.timekeeper.stop()
+        self._animation_paused = True
 
     def _dispatch_key(self, key: str, source: str) -> None:
         self._dispatch_keys((key,), source)
@@ -548,6 +614,12 @@ class NeoPixelDashboard(App[None]):
             "Encoder button",
         )
 
+    def _toggle_animation_from_worker(self) -> None:
+        self._queue_controls(
+            ((self._toggle_animation, ("animation",)),),
+            "Encoder animation button",
+        )
+
     def _set_direction_from_worker(self, direction: int) -> None:
         self._queue_controls(
             ((lambda: self.led.set_direction(direction), ("direction",)),),
@@ -562,6 +634,9 @@ class NeoPixelDashboard(App[None]):
         if status_message == "Encoder button":
             state = "On" if self.keyconfig.gradient_enabled else "Off"
             self._status_message = f"Encoder button: gradations {state}"
+        elif status_message == "Encoder animation button":
+            state = "Paused" if self._animation_paused else "Running"
+            self._status_message = f"Ch2.Push: animation {state}"
         elif status_message == "Encoder switch":
             state = "Reverse" if self.led.direction == -1 else "Forward"
             self._status_message = f"Encoder switch: {state}"
@@ -598,6 +673,8 @@ class NeoPixelDashboard(App[None]):
             return self.keyconfig.gradient_enabled
         if value_id == "direction":
             return self.led.direction
+        if value_id == "animation":
+            return self._animation_paused
         raise KeyError(f"Unknown parameter highlight target: {value_id}")
 
     def _highlight_parameter(self, value_id: str) -> None:
