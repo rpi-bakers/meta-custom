@@ -66,15 +66,18 @@ class NeoPixelEncoder:
         on_gradient_toggle: Callable[[], None] | None = None,
         on_direction_change: Callable[[int], None] | None = None,
         on_animation_toggle: Callable[[], None] | None = None,
+        on_activity: Callable[[], None] | None = None,
     ):
         self._led = led
         self._encoder = Encoder8()
         self._on_gradient_toggle = on_gradient_toggle
         self._on_direction_change = on_direction_change
         self._on_animation_toggle = on_animation_toggle
+        self._on_activity = on_activity
         self._pending_keys = deque()
         self._increment_remainders = [0] * 8
         self._page_index = 0
+        self._previous_buttons = None
         self._previous_button_1 = None
         self._previous_button_2 = None
         self._previous_button_8 = None
@@ -137,13 +140,22 @@ class NeoPixelEncoder:
         button_1_pressed = self._previous_button_1 is False and buttons[0]
         button_2_pressed = self._previous_button_2 is False and buttons[1]
         button_8_pressed = self._previous_button_8 is False and buttons[7]
+        button_pressed = self._previous_buttons is not None and any(
+            not previous and current
+            for previous, current in zip(self._previous_buttons, buttons)
+        )
         switch_changed = self._previous_switch is not None and switch != self._previous_switch
         switch_initialized = self._previous_switch is None
+        input_activity = any(increments) or button_pressed or switch_changed
+        self._previous_buttons = tuple(buttons)
         self._previous_button_1 = buttons[0]
         self._previous_button_2 = buttons[1]
         self._previous_button_8 = buttons[7]
         self._previous_switch = switch
         self._next_encoder_poll = time.monotonic() + ENCODER_POLL_INTERVAL
+
+        if input_activity and self._on_activity is not None:
+            self._on_activity()
 
         if button_1_pressed:
             self._page_index = (self._page_index + 1) % len(ENCODER_PAGES)

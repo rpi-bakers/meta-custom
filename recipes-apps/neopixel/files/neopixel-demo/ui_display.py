@@ -5,7 +5,9 @@ from __future__ import annotations
 
 import errno
 import logging
+import math
 import queue
+import subprocess
 import threading
 import time
 from typing import TYPE_CHECKING, Callable
@@ -207,11 +209,21 @@ class NeoPixelDashboard(App[None]):
         led: LedStrip,
         keyconfig: ConfigKeyBind,
         timekeeper: TimeKeeper,
+        idle_timeout: float = 30 * 60,
     ) -> None:
         super().__init__()
+        if (
+            not isinstance(idle_timeout, (int, float))
+            or isinstance(idle_timeout, bool)
+            or not math.isfinite(idle_timeout)
+            or idle_timeout < 0
+        ):
+            raise ValueError("idle_timeout must be finite and non-negative")
         self.led = led
         self.keyconfig = keyconfig
         self.timekeeper = timekeeper
+        self._idle_timeout = idle_timeout
+        self._last_user_activity = 0.0
         self.encoder: NeoPixelEncoder | None = None
         self._encoder_worker: Worker[None] | None = None
         self._animation_worker: Worker[None] | None = None
@@ -280,6 +292,7 @@ class NeoPixelDashboard(App[None]):
             )
 
     def on_mount(self) -> None:
+        self._last_user_activity = time.monotonic()
         self.timekeeper.start()
         self._animation_worker = self.run_worker(
             self._run_animation,
@@ -288,6 +301,8 @@ class NeoPixelDashboard(App[None]):
             thread=True,
         )
         self.set_interval(0.1, self.refresh_dashboard)
+        if self._idle_timeout > 0:
+            self.set_interval(1.0, self._check_idle_timeout)
 
         try:
             self.encoder = NeoPixelEncoder(
@@ -295,6 +310,7 @@ class NeoPixelDashboard(App[None]):
                 self._toggle_gradient_from_worker,
                 self._set_direction_from_worker,
                 self._toggle_animation_from_worker,
+                self._record_user_activity_from_worker,
             )
         except OSError as error:
             self._encoder_status = "Unavailable"
@@ -376,6 +392,7 @@ class NeoPixelDashboard(App[None]):
                 next_tick = now + self.timekeeper.interval
 
     def on_key(self, event: events.Key) -> None:
+        self._record_user_activity()
         key = event.character.lower() if event.character else event.key.lower()
         key = {
             "semicolon": ";",
@@ -619,6 +636,28 @@ class NeoPixelDashboard(App[None]):
             ((self._toggle_animation, ("animation",)),),
             "Encoder animation button",
         )
+
+    def _record_user_activity_from_worker(self) -> None:
+        self.call_from_thread(self._record_user_activity)
+
+    def _record_user_activity(self) -> None:
+        self._last_user_activity = time.monotonic()
+
+    def _check_idle_timeout(self) -> None:
+        if self._idle_timeout == 0:
+            return
+        if time.monotonic() - self._last_user_activity < self._idle_timeout:
+            return
+
+        try:
+            with self.suspend():
+                subprocess.run(["sl"], check=True)
+        except OSError:
+            logger.exception("Could not run sl after the display idle timeout")
+        except subprocess.CalledProcessError:
+            logger.exception("sl exited unsuccessfully after the display idle timeout")
+        finally:
+            self._record_user_activity()
 
     def _set_direction_from_worker(self, direction: int) -> None:
         self._queue_controls(

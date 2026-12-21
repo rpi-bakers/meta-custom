@@ -30,7 +30,7 @@ MAX_BRIGHTNESS = 5
 # LED_ON_NUM        | 0 to LED_NUM      | The number of LEDs to use.                |
 # --------------------------------------------------------------------------------------------------
 START_POSITION = 0
-LED_ON_NUM = 100
+LED_ON_NUM = 79
 
 # --------------------------------------------------------------------------------------------------
 # Blink timing
@@ -54,7 +54,7 @@ PATTERN_FREQ = 10
 
 SETTINGS_DIR = Path("/mnt/neopixel-demo")
 SETTINGS_DIR.mkdir(parents=True, exist_ok=True)
-SETTINGS_PATH = Path(SETTINGS_DIR).with_name("settings.json")
+SETTINGS_PATH = SETTINGS_DIR / "settings.json"
 
 DEFAULT_SETTINGS = {
     "LED_NUM": LED_NUM,

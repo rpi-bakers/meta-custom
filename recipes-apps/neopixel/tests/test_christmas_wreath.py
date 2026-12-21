@@ -1,5 +1,7 @@
 """Hardware-free tests for Christmas wreath rendering and LED output."""
 
+from contextlib import redirect_stderr
+import io
 import importlib
 from pathlib import Path
 import sys
@@ -14,6 +16,34 @@ from led_pattern_christmas_wreath import (
     PRESETS,
     ChristmasWreathRenderer,
 )
+
+
+class BlinkArgumentTests(unittest.TestCase):
+    def test_idle_timeout_zero_disables_timeout_and_default_stays_30_minutes(self):
+        stub_modules = {}
+        for module_name, symbol_name in (
+            ("config", None),
+            ("led_strip", "LedStrip"),
+            ("config_keybind", "ConfigKeyBind"),
+            ("time_keeper", "TimeKeeper"),
+            ("ui_display", "NeoPixelDashboard"),
+        ):
+            module = types.ModuleType(module_name)
+            if symbol_name is not None:
+                setattr(module, symbol_name, type(symbol_name, (), {}))
+            stub_modules[module_name] = module
+
+        sys.modules.pop("blink", None)
+        try:
+            with patch.dict(sys.modules, stub_modules):
+                blink = importlib.import_module("blink")
+                self.assertEqual(blink._parse_args([]).idle_timeout, 30 * 60)
+                self.assertEqual(blink._parse_args(["--idle-timeout", "0"]).idle_timeout, 0)
+                with redirect_stderr(io.StringIO()):
+                    with self.assertRaises(SystemExit):
+                        blink._parse_args(["--idle-timeout", "-1"])
+        finally:
+            sys.modules.pop("blink", None)
 
 
 class ChristmasWreathRendererTests(unittest.TestCase):
@@ -193,10 +223,22 @@ class ChristmasWreathRendererTests(unittest.TestCase):
         encoder8.Encoder8 = lambda: fake_encoder
         states = (False, True, True, False, True)
         fake_encoder.inputs = [
-            ((0,) * 8, (False, state, False, False, False, False, False, False), False)
-            for state in states
+            (
+                (1,) + (0,) * 7,
+                (False, False, False, False, False, False, False, False),
+                False,
+            ),
         ]
+        fake_encoder.inputs.extend(
+            (
+                (0,) * 8,
+                (False, state, False, False, False, False, False, False),
+                False,
+            )
+            for state in states
+        )
         toggles = []
+        activities = []
 
         try:
             with patch.dict(sys.modules, {"encoder8": encoder8}):
@@ -204,8 +246,9 @@ class ChristmasWreathRendererTests(unittest.TestCase):
                 encoder = encoder_module.NeoPixelEncoder(
                     FakeLed(),
                     on_animation_toggle=lambda: toggles.append(True),
+                    on_activity=lambda: activities.append(True),
                 )
-                for _ in states:
+                for _ in fake_encoder.inputs.copy():
                     encoder._next_encoder_poll = 0
                     encoder.read_encoder_inputs()
         finally:
@@ -213,12 +256,14 @@ class ChristmasWreathRendererTests(unittest.TestCase):
             sys.modules.pop("neopixel_encoder8", None)
 
         self.assertEqual(len(toggles), 2)
+        self.assertEqual(len(activities), 3)
 
     def test_settings_validate_old_files_and_wreath_geometry(self):
         demo_path = Path(__file__).resolve().parents[1] / "files/neopixel-demo"
         sys.path.insert(0, str(demo_path))
         try:
-            config = importlib.import_module("config")
+            with patch.object(Path, "mkdir"):
+                config = importlib.import_module("config")
             loaded = config._validate_settings({
                 "PATTERN": "gradation",
                 "LED_ON_NUM": config.LED_NUM,

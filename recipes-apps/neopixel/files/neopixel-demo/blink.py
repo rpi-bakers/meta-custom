@@ -4,7 +4,9 @@
 LED blinking application.
 """
 
+import argparse
 import logging
+import math
 
 import config as cfg
 
@@ -12,6 +14,33 @@ from led_strip import LedStrip
 from config_keybind import ConfigKeyBind
 from time_keeper import TimeKeeper
 from ui_display import NeoPixelDashboard
+
+DISPLAY_IDLE_TIMEOUT_SECONDS = 30 * 60
+
+
+def _non_negative_seconds(value):
+    try:
+        seconds = float(value)
+    except ValueError as error:
+        raise argparse.ArgumentTypeError("must be a number of seconds") from error
+    if not math.isfinite(seconds) or seconds < 0:
+        raise argparse.ArgumentTypeError("must be a finite non-negative number")
+    return seconds
+
+
+def _parse_args(argv=None):
+    parser = argparse.ArgumentParser(description="Run the NeoPixel lighting demo.")
+    parser.add_argument(
+        "--idle-timeout",
+        type=_non_negative_seconds,
+        default=DISPLAY_IDLE_TIMEOUT_SECONDS,
+        metavar="SECONDS",
+        help=(
+            "seconds without input before suspending the display and running sl "
+            f"(default: {DISPLAY_IDLE_TIMEOUT_SECONDS})"
+        ),
+    )
+    return parser.parse_args(argv)
 
 
 def _save_settings(cfg, led, timekeeper, settings, keyconfig):
@@ -46,7 +75,7 @@ def _save_settings(cfg, led, timekeeper, settings, keyconfig):
 # ==================================================================================================
 # Main
 # ==================================================================================================
-def main():
+def main(argv=None):
     """
     Main function to run the LED blink demo.
     """
@@ -54,6 +83,7 @@ def main():
         level=logging.WARNING,
         format="%(levelname)s: %(message)s",
     )
+    args = _parse_args(argv)
 
     settings = cfg.load_settings()
 
@@ -70,6 +100,7 @@ def main():
         settings["CYCLE_SEC"],
         settings["PATTERN_FREQ"],
     )
+
     led.set_direction(-1 if settings["MOVE_REVERSE"] else 1)
     keyconfig = ConfigKeyBind(
         led,
@@ -77,7 +108,12 @@ def main():
         settings["WREATH_REGIONS"],
     )
     timekeeper = TimeKeeper(settings["TIME_INTERVAL"], led.on_time_interval)
-    dashboard = NeoPixelDashboard(led, keyconfig, timekeeper)
+    dashboard = NeoPixelDashboard(
+        led,
+        keyconfig,
+        timekeeper,
+        idle_timeout=args.idle_timeout,
+    )
 
     try:
         dashboard.run()
